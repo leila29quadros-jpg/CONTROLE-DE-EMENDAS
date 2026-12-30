@@ -19,7 +19,7 @@ const soma=(a,f)=>r2(a.reduce((t,x)=>t+(+f(x)||0),0));
 const toast=(m,ms=4500)=>{const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),ms)};
 
 const ESF={federal:'Federal',estadual:'Estadual',municipal:'Municipal','':'A definir'};
-const SIT=['Indicada','Aprovada','Em execução','Executada','Em prestação de contas','Contas aprovadas','Impedimento técnico','Cancelada'];
+const SIT=['Indicada','Aprovada','Em execução','Concluída','Em prestação de contas','Contas aprovadas','Impedimento técnico','Cancelada'];
 const MODAL=['','Transferência especial','Transferência com finalidade definida','Fundo a fundo','Termo de convênio','Convênio ou contrato de repasse','Termo de fomento ou colaboração','Execução direta','Outra'];
 /* MAC: média e alta complexidade. PAP: piso da atenção primária. */
 const CATS=['','MAC','PAP','Outra'],CATN={MAC:'MAC, média e alta complexidade',PAP:'PAP, atenção primária',Outra:'Entidades','':'Sem categoria'},catL=c=>c==='Outra'?'Entidades':c;
@@ -159,15 +159,21 @@ const totPlano=e=>{const L=linhasPlano(e),c=calc(e),exe=Math.max(c.liquidacao,r2
 const fornec=e=>{const G={},M=movsOk(e.id);for(const m0 of M)if(['empenho','liquidacao','pagamento'].includes(m0.tipo)||contraPg(m0,M)){const m=m0.tipo==='contrapartida'?{...m0,tipo:'pagamento'}:m0;const k=chave(m.cnpj)||norm(m.favorecido)||'?',g=G[k]||={n:m.favorecido||'Fornecedor não informado',cnpj:m.cnpj||'',empenho:0,liquidacao:0,pagamento:0};g[m.tipo]=r2(g[m.tipo]+m.valor)}return Object.values(G).sort((a,b)=>b.empenho-a.empenho||b.liquidacao-a.liquidacao)};
 const pct=v=>v===null?'Não informado':(v*100).toFixed(1).replace('.',',').replace(',0','')+'%';
 /* Conclusão: 100% se encerrada; senão, a execução física das etapas; sem etapas, o valor pago. */
-function conclusao(e){if(['Concluída','Em prestação de contas','Contas aprovadas'].includes(e.situacao))return{v:1,o:'execução encerrada'};/* Execução financeira: o que já foi pago da emenda e da contrapartida sobre o total. Vale a maior entre a física e a financeira, para o círculo andar com a execução. */
+/* Regra da Leila (30/12/2026): 100% só quando todas as etapas estão cumpridas, inclusive a documentação e a prestação de contas. Execução feita com documento faltando fica em 99%. */
+const docsOk=e=>{const c=checklist(e);return!!c.total&&c.feitos>=c.total};
+function conclusao(e){if(['Concluída','Executada','Contas aprovadas'].includes(e.situacao)&&(e.situacao==='Contas aprovadas'||docsOk(e)))return{v:1,o:'todas as etapas cumpridas'};const x=execucao(e);if(x.v>=1&&!docsOk(e))return{v:.99,o:'execução feita; falta documentação ou prestação de contas'};return x}
+function execucao(e){if(['Concluída','Executada','Em prestação de contas','Contas aprovadas'].includes(e.situacao))return{v:1,o:'execução encerrada'};/* Execução financeira: o que já foi pago da emenda e da contrapartida sobre o total. Vale a maior entre a física e a financeira, para o círculo andar com a execução. */
  const f=pctFis(e),c=calc(e),T=(+e.valor||0)+(+e.contrapartida||0),fin=T?Math.min(1,((c.pagamento||0)+(c.contraPaga||0))/T):0;if(f!==null&&f>=fin&&!(planoDe(e.id).length&&semItem(e,'liquidacao').length))return{v:Math.min(1,f),o:planoDe(e.id).length?'pelos itens do plano já entregues':'pelas etapas realizadas'};return{v:fin,o:'pelo valor já pago'}}
 const tresMeses=d=>!!d&&somaPrazo(d,-3,'meses')<=today();
-const critica=e=>executando(e)&&tresMeses(vence(e).d);
+/* Entidade (OSC): prestação de contas que vence em até 90 dias fica em vermelho, para cobrar a entidade. */
+const pcEnt=e=>{if(!oscDe(e)||encerrada(e))return'';const f=pcFinal(e);if(f&&!pcAberta(f))return'';return f?.prazo||vencePC(e).d||''};
+const critPC=e=>tresMeses(pcEnt(e));
+const critica=e=>executando(e)&&tresMeses(vence(e).d)||critPC(e);
 const executando=e=>!encerrada(e)&&!['Concluída','Executada','Em prestação de contas'].includes(e.situacao);
 /* av: antecedência do aviso em dias; 90 = regra dos três meses do vencimento da execução, em vermelho */
 function prazos(e){if(encerrada(e))return[];const P=[],ad=(d,t,av=30)=>d&&P.push({d,t,e,av});
  if(executando(e)){ad(vence(e).d,'Vencimento da execução',90);for(const t of etapasDe(e.id))if(!(+t.previsto&&+t.realizado>=+t.previsto))ad(t.prazo,'Etapa: '+t.descricao)}
- const f=pcFinal(e);if(!f||pcAberta(f))ad(f?.prazo||vencePC(e).d,'Prestação de contas final',60);
+ const f=pcFinal(e);if(!f||pcAberta(f))ad(f?.prazo||vencePC(e).d,oscDe(e)?'Prestação de contas da entidade (cobrar a entidade)':'Prestação de contas final',oscDe(e)?90:60);
  for(const p of pcsDe(e.id)){if(p!==f&&pcAberta(p))ad(p.prazo,rotulo('pc',p));if(p.situacao==='Em diligência')ad(p.prazoDilig,'Resposta à diligência da prestação de contas')}
  for(const o of obrDe(e))if(!o.f&&o.d&&!(o.cond&&o.d<today()))ad(o.d,o.t+(o.cond?', se for o caso':''));
  if(e.esfera==='federal'&&e.modalidade==='Transferência especial'&&!e.comunicadoEm){const r=primeiroRec(e);if(r)ad(addDays(r,30),'Comunicar o recebimento à Câmara e aos Tribunais de Contas (LC 210/2024, art. 8º, parágrafo único)')}
