@@ -132,14 +132,18 @@ function obrDe(e){const i=instDe(e);return i?(i.obrs||[]).map(o=>{const n=+o.n||
 const instDe=e=>get('inst',e.instId),pcsDe=id=>all('pc').filter(p=>p.emendaId===id).sort((a,b)=>String(a.prazo||'9').localeCompare(b.prazo||'9')),etapasDe=id=>all('etapa').filter(t=>t.emendaId===id).sort((a,b)=>String(a.prazo||'9').localeCompare(b.prazo||'9'));
 const somaPrazo=(d,n,un)=>{if(un==='anos'){n=n*12;un='meses'}if(un!=='meses')return addDays(d,+n);const[y,m,x]=d.split('-').map(Number),t=new Date(y,m-1+ +n,1);t.setDate(Math.min(x,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return iso(t)};
 const primeiroRec=e=>(movsDe(e.id).find(m=>m.tipo==='recebimento'&&m.data)||{}).data||'';
-const semRec=(e,i)=>i&&!primeiroRec(e)&&(i.execBase==='recebimento'&&!i.fim&&!e.fim&&!e.fimProrrogado||(i.obrs||[]).some(o=>o.base==='recebimento'));
+const semRec=(e,i)=>(i=fixaI(i))&&!primeiroRec(e)&&(i.execBase==='recebimento'&&!i.fim&&!e.fim&&!e.fimProrrogado||(i.obrs||[]).some(o=>o.base==='recebimento'));
 function contado(e,i,n,un,base){const d={publicacao:i.publicadoEm,assinatura:i.assinadoEm,recebimento:primeiroRec(e),fim:base==='fim'?vence(e).d:''}[base]||'',b=(BASE[base]||'').toLowerCase();
  return d?{d:somaPrazo(d,n,un),o:`${prazoT(n,un)} a partir de ${fd(d)} (${b})`}:base==='recebimento'?{d:'',o:`${prazoT(n,un)} depois que o recurso for recebido`}:base==='fim'?{d:'',o:`${prazoT(n,un)} depois do vencimento da execução`}:{d:'',o:base?`${prazoT(n,un)}, mas falta a data de: ${b}`:`${prazoT(n,un)}, mas falta dizer a partir de quando`}}
+/* Normas já conferidas com a Leila: a Portaria SESAU 830/2026 tem vigência de 1 ano após a liberação do recurso (o 1º repasse recebido). */
+const NORMAS=[{re:/^830\D*(2026)?$/,ano:'2026',fix:{execN:1,execUn:'anos',execBase:'recebimento',fim:''}}];
+const normaDe=i=>i&&i.tipo!=='loa'&&NORMAS.find(n=>n.re.test(String(i.numero||'').replace(/\s/g,''))&&(!i.ano||String(i.ano)===n.ano||String(i.numero).includes(n.ano)));
+const fixaI=i=>{const n=normaDe(i);if(!n)return i;const f={...i,...n.fix};if(self.put&&Object.keys(n.fix).some(k=>String(i[k]??'')!==String(f[k]))&&!fixaI.feito?.[i.id]){(fixaI.feito||={})[i.id]=1;setTimeout(()=>put('inst',f,'Prazo conferido','Vigência de 1 ano após a liberação do recurso').catch(()=>{}),0)}return f};
 /* Vencimento da execução: prorrogação, data própria da emenda, depois a regra do instrumento. */
-function vence(e){const i=instDe(e);if(e.fimProrrogado)return{d:e.fimProrrogado,o:'Prorrogado'+(e.prorrogacao?': '+e.prorrogacao:'')};if(e.fim)return{d:e.fim,o:'Data própria da emenda'};if(!i)return{d:'',o:'Sem instrumento vinculado'};
+function vence(e){const i=fixaI(instDe(e));if(e.fimProrrogado)return{d:e.fimProrrogado,o:'Prorrogado'+(e.prorrogacao?': '+e.prorrogacao:'')};if(e.fim)return{d:e.fim,o:'Data própria da emenda'};if(!i)return{d:'',o:'Sem instrumento vinculado'};
  if(i.fim)return{d:i.fim,o:'Vigência: '+nomeI(i)};if(+i.execN)return contado(e,i,i.execN,i.execUn,i.execBase);
  if(i.tipo==='loa'&&/^20\d\d$/.test(i.ano||''))return{d:i.ano+'-12-31',o:'Fim do exercício da LOA'};return{d:'',o:'O instrumento está sem prazo de execução'}}
-function vencePC(e){const i=instDe(e);if(e.prazoPC)return{d:e.prazoPC,o:'Data própria da emenda'};if(!i)return{d:'',o:'Sem instrumento vinculado'};if(i.pcData)return{d:i.pcData,o:nomeI(i)};if(+i.pcN)return contado(e,i,i.pcN,i.pcUn,i.pcBase);return{d:'',o:'O instrumento está sem prazo de prestação de contas'}}
+function vencePC(e){const i=fixaI(instDe(e));if(e.prazoPC)return{d:e.prazoPC,o:'Data própria da emenda'};if(!i)return{d:'',o:'Sem instrumento vinculado'};if(i.pcData)return{d:i.pcData,o:nomeI(i)};if(+i.pcN)return contado(e,i,i.pcN,i.pcUn,i.pcBase);return{d:'',o:'O instrumento está sem prazo de prestação de contas'}}
 const pcAberta=p=>['A elaborar','Em elaboração'].includes(p.situacao),pcFinal=e=>pcsDe(e.id).find(p=>p.tipo==='Final');
 const pctFin=e=>e.valor?calc(e).pagamento/e.valor:null;
 const pctFis=e=>{const T=etapasDe(e.id).filter(t=>+t.previsto&&t.grupo!=='meta');if(!T.length||T.every(t=>t.plano)&&!T.some(t=>+t.realizado))return null;const w=T.every(t=>+t.vPrev)?t=>+t.vPrev:()=>1;return T.reduce((s,t)=>s+w(t)*Math.min(1,(+t.realizado||0)/t.previsto),0)/T.reduce((s,t)=>s+w(t),0)};
