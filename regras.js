@@ -19,7 +19,7 @@ const soma=(a,f)=>r2(a.reduce((t,x)=>t+(+f(x)||0),0));
 const toast=(m,ms=4500)=>{const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),ms)};
 
 const ESF={federal:'Federal',estadual:'Estadual',municipal:'Municipal','':'A definir'};
-const SIT=['Indicada','Aprovada','Em execução','Concluída','Em prestação de contas','Contas aprovadas','Impedimento técnico','Cancelada'];
+const SIT=['Indicada','Aprovada','Em execução','Executada','Em prestação de contas','Contas aprovadas','Impedimento técnico','Cancelada'];
 const MODAL=['','Transferência especial','Transferência com finalidade definida','Fundo a fundo','Termo de convênio','Convênio ou contrato de repasse','Termo de fomento ou colaboração','Execução direta','Outra'];
 /* MAC: média e alta complexidade. PAP: piso da atenção primária. */
 const CATS=['','MAC','PAP','Outra'],CATN={MAC:'MAC, média e alta complexidade',PAP:'PAP, atenção primária',Outra:'Entidades','':'Sem categoria'},catL=c=>c==='Outra'?'Entidades':c;
@@ -163,7 +163,7 @@ function conclusao(e){if(['Concluída','Em prestação de contas','Contas aprova
  const f=pctFis(e),c=calc(e),T=(+e.valor||0)+(+e.contrapartida||0),fin=T?Math.min(1,((c.pagamento||0)+(c.contraPaga||0))/T):0;if(f!==null&&f>=fin&&!(planoDe(e.id).length&&semItem(e,'liquidacao').length))return{v:Math.min(1,f),o:planoDe(e.id).length?'pelos itens do plano já entregues':'pelas etapas realizadas'};return{v:fin,o:'pelo valor já pago'}}
 const tresMeses=d=>!!d&&somaPrazo(d,-3,'meses')<=today();
 const critica=e=>executando(e)&&tresMeses(vence(e).d);
-const executando=e=>!encerrada(e)&&!['Concluída','Em prestação de contas'].includes(e.situacao);
+const executando=e=>!encerrada(e)&&!['Concluída','Executada','Em prestação de contas'].includes(e.situacao);
 /* av: antecedência do aviso em dias; 90 = regra dos três meses do vencimento da execução, em vermelho */
 function prazos(e){if(encerrada(e))return[];const P=[],ad=(d,t,av=30)=>d&&P.push({d,t,e,av});
  if(executando(e)){ad(vence(e).d,'Vencimento da execução',90);for(const t of etapasDe(e.id))if(!(+t.previsto&&+t.realizado>=+t.previsto))ad(t.prazo,'Etapa: '+t.descricao)}
