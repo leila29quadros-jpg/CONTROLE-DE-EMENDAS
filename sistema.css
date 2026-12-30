@@ -81,3 +81,4 @@ dialog{border:0;border-radius:10px;padding:0;width:min(960px,96vw);max-height:92
 .oft{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.oft button{text-align:left;justify-content:flex-start}
 /* Emenda 100% cumprida: azul mais apagado (pedido da Leila). */
 .carts .cart.feita,.cart.feita,.capa.feita{background:#eef3fb;color:#5b6f8f}.cart.feita b,.cart.feita strong,.capa.feita h1,.capa.feita .parl{color:#6d8cc2}.cart.feita .tag,.capa.feita .tag{opacity:.75}
+.hist{list-style:none;margin:10px 0 0;padding:0 0 0 14px;border-left:3px solid #c9d6ea}.hist>li{position:relative;margin:0 0 14px;padding:10px 12px;background:#fff;border:1px solid #dfe6f1;border-radius:10px}.hist>li:before{content:'';position:absolute;left:-22px;top:14px;width:11px;height:11px;border-radius:50%;background:#003087;border:2px solid #fff}.hist p{margin:6px 0 0}.hist ul{margin:6px 0 0;padding-left:18px}.hist s{color:#7a869a}
