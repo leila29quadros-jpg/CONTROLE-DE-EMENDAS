@@ -1,1 +1,1 @@
-self.CONFIG={"fb":{"apiKey":"AIzaSyDjFNewFTW1rvYIc75PduV5hZ-NjfPl0WU","authDomain":"controle-de-emendas.firebaseapp.com","projectId":"controle-de-emendas","appId":"1:161553826885:web:830de064980b4cad260f2c"},"v":"mya5mq6u"};
+self.CONFIG={"fb":{"apiKey":"AIzaSyDjFNewFTW1rvYIc75PduV5hZ-NjfPl0WU","authDomain":"controle-de-emendas.firebaseapp.com","projectId":"controle-de-emendas","appId":"1:161553826885:web:830de064980b4cad260f2c"},"v":"mya6cr5a"};
