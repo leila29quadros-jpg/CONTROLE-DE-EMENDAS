@@ -42,7 +42,7 @@ const GINST=[
 const CINST=GINST.flatMap(g=>g[1]);
 /* k: campo, l: rótulo, t: tipo, w: largura total */
 const GRUPOS=[
-['Identificação',[{k:'esfera',l:'Esfera',t:'sel',o:[['','A definir'],['federal','Federal'],['estadual','Estadual'],['municipal','Municipal']]},{k:'numero',l:'Número da emenda'},{k:'processo',l:'Número do processo SEI'},{k:'ano',l:'Ano'},{k:'autor',l:'Parlamentar'},{k:'partido',l:'Partido'},{k:'tipo',l:'Tipo de emenda',t:'sel',o:TIPOE},{k:'categoria',l:'Categoria (MAC ou PAP)',t:'sel',o:CATS},{k:'modalidade',l:'Modalidade do repasse',t:'sel',o:MODAL},{k:'situacao',l:'Situação',t:'sel',o:SIT},{k:'sitFNS',l:'Situação no InvestSUS'},{k:'tipoRec',l:'Tipo no InvestSUS'},{k:'objeto',l:'Objeto',t:'area',w:1}]],
+['Identificação',[{k:'esfera',l:'Esfera',t:'sel',o:[['','A definir'],['federal','Federal'],['estadual','Estadual'],['municipal','Municipal']]},{k:'numero',l:'Número da emenda'},{k:'processo',l:'Número do processo SEI'},{k:'ano',l:'Ano (competência)'},{k:'anoExec',l:'Exercício de execução'},{k:'autor',l:'Parlamentar'},{k:'partido',l:'Partido'},{k:'tipo',l:'Tipo de emenda',t:'sel',o:TIPOE},{k:'categoria',l:'Categoria (MAC ou PAP)',t:'sel',o:CATS},{k:'modalidade',l:'Modalidade do repasse',t:'sel',o:MODAL},{k:'situacao',l:'Situação',t:'sel',o:SIT},{k:'sitFNS',l:'Situação no InvestSUS'},{k:'tipoRec',l:'Tipo no InvestSUS'},{k:'objeto',l:'Objeto',t:'area',w:1}]],
 ['Processo administrativo',[{k:'procAdm',l:'Número do processo administrativo'},{k:'procAdmData',l:'Data de abertura do processo',t:'date'},{k:'procAdmSetor',l:'Setor responsável pelo processo'},{k:'procAdmAssunto',l:'Assunto do processo',t:'area',w:1}]],
 ['Valores',[{k:'valor',l:'Valor da emenda',t:'rs'},{k:'custeio',l:'Parte em custeio',t:'rs'},{k:'capital',l:'Parte em capital ou investimento',t:'rs'},{k:'contrapartida',l:'Contrapartida prevista',t:'rs'}]],
 ['Beneficiário e execução',[{k:'beneficiario',l:'Beneficiário'},{k:'cnpj',l:'CNPJ do beneficiário'},{k:'area',l:'Área (saúde, educação…)'},{k:'concedente',l:'Órgão concedente'},{k:'executor',l:'Secretaria ou órgão executor'},{k:'dotacao',l:'Programa, ação ou dotação'}]],
@@ -112,16 +112,18 @@ function cita(e){const s=String(e.instrumento||''),t=String(e.ev?.instrumento?.t
  const r=/(?:\/|\bde\s)\s*(20\d\d)/,a=(s.match(r)||t.match(r)||[])[1]||'',x=exige(e),tp=x.length===1?x[0]:/portaria/.test(z)?'portaria':/convenio/.test(z)?'convenio':'';
  return{n,a,nome:`${{portaria:'Portaria',fundo:'Portaria',convenio:'Termo de convênio',loa:'LOA',termo:'Termo'}[tp]||'Instrumento'} ${n}${a?'/'+a:''}`,fem:/portaria|fundo|loa/.test(tp)}}
 /* Acha o instrumento que rege a emenda. Número citado manda: se ele não estiver cadastrado, nenhum outro entra no lugar. */
-function regraDe(e,docs=docsDe(e.id)){const I=all('inst').filter(i=>aceita(e,i)),c=cita(e),um=(L,m)=>L.length===1?{i:L[0],m}:null,dd=D=>I.filter(i=>D.some(d=>(d.insts||[]).includes(i.id))&&!(i.tipo==='loa'&&e.ano&&i.ano!==e.ano));let r;
+function regraDe(e,docs=docsDe(e.id)){const I=all('inst').filter(i=>aceita(e,i)),c=cita(e),um=(L,m)=>L.length===1?{i:L[0],m}:null,dd=D=>I.filter(i=>D.some(d=>(d.insts||[]).includes(i.id))&&!(i.tipo==='loa'&&exA(e)&&i.ano!==exA(e)));let r;
  if(c.n&&(r=um(I.filter(i=>nki(i.numero)===c.n&&(!c.a||!i.ano||c.a===i.ano)),'pelo número citado no documento da emenda')))return r;
- if(e.esfera==='municipal'){if(e.ano&&(r=I.find(i=>i.tipo==='loa'&&i.ano===e.ano)))return{i:r,m:'pela LOA do exercício '+e.ano};return{sug:I}}
+ if(e.esfera==='municipal'){if(exA(e)&&(r=I.find(i=>i.tipo==='loa'&&i.ano===exA(e))))return{i:r,m:'pela LOA do exercício '+exA(e)};return{sug:I}}
  if(c.n){r=um(dd(docs.filter(d=>d.id===e.ev?.instrumento?.doc)),'porque veio no mesmo documento');return r||{sug:I}}
  if(r=um(dd(docs),'porque veio no mesmo documento'))return r;
  if(e.esfera&&exige(e).length===1&&e.ano&&(r=um(I.filter(i=>i.alcance==='geral'&&exDe(i).includes(e.ano)&&(i.tipo!=='fundo'||e.modalidade==='Fundo a fundo')),'pela regra geral do exercício '+e.ano)))return r;
  return{sug:I}}
 /* O que falta para a emenda ter instrumento. */
+/* Emenda municipal: competência (ano) e exercício de execução (anoExec, LOA seguinte). Pedido da Leila, 30/12/2026. */
+const exA=e=>e.anoExec||e.ano;
 function faltaI(e){if(instDe(e)||!e.esfera)return'';const c=cita(e),x=exige(e);
- if(e.esfera==='municipal')return e.ano?`Falta a LOA de ${e.ano}. Anexe a lei e o sistema vincula sozinho.`:'Falta informar o ano da emenda, para o sistema achar a LOA.';
+ if(e.esfera==='municipal')return exA(e)?`Falta a LOA de ${exA(e)}. Anexe a lei e o sistema vincula sozinho.`:'Falta informar o ano da emenda, para o sistema achar a LOA.';
  if(c.n)return`Esta emenda segue ${c.fem?'a':'o'} ${c.nome}, que ainda não está no sistema. Anexe e o sistema vincula sozinho.`;
  if(x.length>1)return'Falta informar a modalidade: fundo a fundo segue a portaria, convênio segue o termo de convênio.';
  return{portaria:'Falta a portaria desta emenda federal. Anexe e o sistema vincula sozinho.',fundo:'Falta a portaria fundo a fundo desta emenda. Anexe e o sistema vincula sozinho, ou escolha uma já cadastrada.',convenio:'Falta o termo de convênio desta emenda. Anexe na ficha dela e o sistema vincula sozinho.',termo:'Falta o termo de fomento ou colaboração desta emenda. Anexe na ficha dela e o sistema vincula sozinho.'}[x[0]]}
@@ -247,7 +249,7 @@ function itensDe(d,e){const x=(d.itens||{})[e.id];if(x)return x;if(d.pcId)return
  if(t==='Resolução da CIB')return['cib'];if(/contrato de relacionamento|abertura d[ea] conta/.test(z+' '+norm(d.resumo)))return['conta'];if(t==='Plano de trabalho')return['plano'];
  if(/declara/.test(z))return[/conselho/.test(z)?'conselho':'declaracao'];if(/conselho|\bcms\b/.test(z))return[/notific|receb|aviso|comunic/.test(z)?'notifica':'conselho'];if(/licita|pregao|dispensa|\bcontrato\b/.test(z)&&t!=='Extrato bancário')return['licitacao'];
  const k=Object.keys(ITENS).find(k=>ITENS[k].dt===t);return[k||(t==='Emenda ou indicação'?'oficio':'outros')]}
-const nomeRegra=e=>{const c=cita(e),x=exige(e);return instDe(e)?nomeI(instDe(e)):e.esfera!=='municipal'&&c.n?c.nome:x.length===1?{portaria:'Portaria da emenda',fundo:'Portaria fundo a fundo',convenio:'Termo de convênio',loa:'LOA'+(e.ano?' de '+e.ano:''),termo:'Termo de fomento ou colaboração'}[x[0]]:'Portaria ou termo de convênio'};
+const nomeRegra=e=>{const c=cita(e),x=exige(e);return instDe(e)?nomeI(instDe(e)):e.esfera!=='municipal'&&c.n?c.nome:x.length===1?{portaria:'Portaria da emenda',fundo:'Portaria fundo a fundo',convenio:'Termo de convênio',loa:'LOA'+(exA(e)?' de '+exA(e):''),termo:'Termo de fomento ou colaboração'}[x[0]]:'Portaria ou termo de convênio'};
 function checklist(e){const i=instDe(e),ff=e.esfera==='estadual'&&(e.modalidade==='Fundo a fundo'||e.instTipo==='fundo'),cv=e.esfera==='estadual'&&(/conv/i.test(e.modalidade||'')||e.instTipo==='convenio'),mu=e.esfera==='municipal',sus=e.modalidade==='Fundo a fundo'||['MAC','PAP'].includes(e.categoria),D=docsDe(e.id),na=e.chkNA||{};
  const os=oscDe(e),KO=Object.keys(ITENS).filter(k=>k[1]==='_'&&ITENS[k].f===0);
  const K=os?['regra','oficio','plano',...KO,'conta','repasse',...(+e.contrapartida?['contrapartida']:[]),'empenho','nota','pagamento','extrato','o_reo','o_ref']:['regra','oficio','plano',...(ff?['declaracao']:[]),...(sus&&!mu&&!cv?['conselho']:[]),...(ff?['cib']:[]),...(cv?['publicacao']:[]),...(mu?[]:['conta','repasse']),...(+e.contrapartida?['contrapartida']:[]),...(sus&&!mu&&!cv?['notifica']:[]),...(e.esfera==='federal'&&e.modalidade==='Transferência especial'?['comunica']:[]),'licitacao','empenho','nota','pagamento',...(mu?[]:['extrato'])];
