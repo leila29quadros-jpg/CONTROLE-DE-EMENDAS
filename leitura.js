@@ -272,6 +272,14 @@ async function ligaAuto(id,ids){const T=planoDe(id).filter(t=>t.grupo!=='meta');
   const t=T.length===1?T[0]:(L=>L.length===1?L[0]:null)(T.filter(t=>Math.abs((+t.vPrev||0)-m.valor)<.01));if(!t)continue;const at=get('etapa',t.id),qP=+at.previsto||0,e=get('emenda',id),vP=T.length===1?Math.max(+at.vPrev||0,(+e?.valor||0)+(+e?.contrapartida||0)):+at.vPrev||0;
   await put('etapa',somaR({...at,execs:[...at.execs||[],{id:uid(),fase,qtd:qP&&vP?r2(qP*Math.min(1,m.valor/vP)):0,valor:m.valor,data:m.data||'',numero:String(m.numero||''),forn:String(m.favorecido||'').slice(0,120),docId:m.docId||'',movId:m.id,auto:true}]}));n++}
  return n}
+/* Empenho e nota que já estavam no sistema antes do plano (ou antes da leitura dos itens): lê de novo a cópia guardada e lança cada item no plano. Roda sozinho ao abrir a Execução do plano. */
+const RELE={};
+async function releExec(id,diz){const T=planoDe(id).filter(t=>t.grupo!=='meta'),e=get('emenda',id);if(!T.length||!e)return 0;
+ const S=[...semItem(e,'empenho'),...semItem(e,'liquidacao')],ids=[...new Set(S.map(x=>x.m.docId).filter(Boolean))],k=T.length+':'+ids.join(',');if(!ids.length||RELE[id]===k)return 0;RELE[id]=k;let n=0,i=0;
+ for(const did of ids){const d=get('doc',did);i++;if(!d||d.tipo==='Plano de trabalho')continue;
+  try{diz?.(`Lendo de novo ${d.nome} (${i} de ${ids.length}) para lançar os itens no plano`);let b=null;if(d.assetId&&ASSETS?.pega)b=await ASSETS.pega(d.assetId);else if(d.assetId&&ASSETS)b=await(await fetch('/_blob/'+encodeURIComponent(d.assetId))).blob();else b=await idb('arquivos','readonly',s=>s.get(d.id)).catch(()=>null);if(!b)continue;
+   const{out}=await leitura({name:d.nome},await b.arrayBuffer(),t=>diz?.(t),ctxP?ctxP(id):'');const doc={...get('doc',did)},r=await aplicaPlano(doc,out,id);await put('doc',doc);n+=r.nE}catch(er){console.warn('releExec',d.nome,er)}}
+ RELE[id]=planoDe(id).filter(t=>t.grupo!=='meta').length+':'+[...new Set([...semItem(e,'empenho'),...semItem(e,'liquidacao')].map(x=>x.m.docId).filter(Boolean))].join(',');return n}
 const msgP=r=>r.nI?`${r.nI} itens e metas do plano de trabalho cadastrados`:r.nE?`${r.nE} linha(s) lançada(s) na execução do plano`:'';
 async function lancaMovs(ms,alvo,doc){let n=0,rep=0;for(const m of ms){const tipo0=MOV[m.tipo]?m.tipo:null,valor=Math.abs(parseBR(m.valor));if(!tipo0||!valor)continue;const e=alvo(m);if(!e){doc.pend.push({...m,valor});continue}
   /* Pagamento que saiu de outra conta (recursos próprios) é contrapartida. Retenção de imposto da nota fica no nome do fornecedor da nota. */
