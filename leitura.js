@@ -487,3 +487,19 @@ async function desfaz(doc){for(const t of all('etapa').filter(t=>t.plano)){const
  for(const e of all('emenda')){const ks=(doc.compl||{})[e.id]||[],dv=(e.diverg||[]).filter(d=>d.doc!==doc.id);if(!ks.length&&dv.length===(e.diverg||[]).length)continue;const n={...e,ev:{...e.ev},diverg:dv};for(const k of ks)if(n.ev[k]?.doc===doc.id){n[k]='';delete n.ev[k]}await put('emenda',n)}
  if(doc.assetId&&ASSETS)await ASSETS.delete(doc.assetId).catch(()=>toast('A cópia do arquivo não pôde ser apagada.'));if(doc.local&&IDB)await idb('arquivos','readwrite',s=>s.delete(doc.id));
  await del('doc',doc.id);await registra('Documento excluído e cadastro desfeito',doc.nome,'');await controlaTodas();return ficou}
+
+/* ---------- Emendas federais pelo Fundo Nacional de Saúde (pedido da Leila, 30/12/2026) ----------
+   Uma tarefa do GitHub busca todo dia na consulta pública do FNS as propostas de Vilhena e grava fns.json junto do site.
+   Ao abrir, o site cadastra as que faltam e atualiza as que já existem: parlamentar, nº da emenda, portaria, situação e pagamentos (recebimento). */
+let FNSOK=false;
+async function syncFNS(){if(FNSOK)return;FNSOK=true;let J;try{const r=await fetch('fns.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
+ const so=d=>String(d||'').replace(/\D/g,''),dt=ms=>ms?iso(new Date(ms)):'',tit=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g,w=>w.toLowerCase()).replace(/\b(Mac|Pap|Cas)\b/g,w=>w.toUpperCase()).replace(/^./,c=>c.toUpperCase());let novas=0,atu=0;
+ for(const p of J.propostas||[]){const prop=p.nuProposta,P=p.parlamentares||[],tipoE=/BANCADA/i.test(p.tipoEmenda)?'Bancada':/COMISS/i.test(p.tipoEmenda)?'Comissão':/INDIVIDUAL/i.test(p.tipoEmenda)?'Individual':'';
+  const cat=/\bMAC\b/.test(p.coTipoProposta)?'MAC':/\bPAP\b/.test(p.coTipoProposta)?'PAP':'',sitF=p.situacao?.descricaoSituacaoproposta||'',sit=sitDeFNS(sitF);
+  const D={esfera:'federal',proposta:fmtProp(prop),ano:p.nuAnoProposta,valor:p.vlProposta,autor:P.map(x=>tit(x.noApelidoPolitico)).join(', '),partido:[...new Set(P.map(x=>x.sgPartido).filter(Boolean))].join(', '),numero:P.map(x=>x.coEmendaPolitica).join(', '),tipo:tipoE,categoria:cat,modalidade:'Fundo a fundo',concedente:'Ministério da Saúde (FNS)',beneficiario:tit(p.noEntidade),cnpj:p.cnpjFormatado||'',objeto:tit(p.coTipoProposta),instrumento:p.nuPortaria&&p.nuPortaria!=='N/A'?`Portaria GM/MS nº ${p.nuPortaria}${p.dtPortaria?' de '+fd(dt(p.dtPortaria)):''}`:'',tipoRec:p.coTipoProposta,sitFNS:sitF};
+  let e=all('emenda').find(x=>so(x.proposta)===prop);
+  if(!e){e=await put('emenda',{id:uid(),...D,situacao:sit,conferida:false,criadoEm:new Date().toISOString(),ev:{proposta:{t:'Fundo Nacional de Saúde'}}},'Emenda cadastrada pelo Fundo Nacional de Saúde',`Proposta ${D.proposta}`);novas++}
+  else{const n={...e};for(const[k,v]of Object.entries(D))if(v!==''&&v!=null&&(e[k]===''||e[k]==null||k==='sitFNS'))n[k]=v;const o=SIT.indexOf(sit),a=SIT.indexOf(e.situacao||'Indicada');if(sit==='Cancelada'||o>a&&a<2)n.situacao=sit;
+   if(JSON.stringify(n)!==JSON.stringify(e)){e=await put('emenda',n,'Atualizada pelo Fundo Nacional de Saúde',`Proposta ${D.proposta}: ${sitF}`);atu++}}
+  const M=movsDe(e.id);for(const g of p.pagamentos||[]){if(!g.nuOb||M.some(m=>m.numero===g.nuOb))continue;await put('mov',{emendaId:e.id,tipo:'recebimento',valor:g.vlLiquido,data:dt(g.dtCriacaoSiafi),numero:g.nuOb,favorecido:D.beneficiario,cnpj:D.cnpj,obs:`Repasse do FNS, parcela ${g.nuParcela}, processo ${g.nuProcesso}`,docId:'',fonte:'FNS'},'Repasse lançado pelo Fundo Nacional de Saúde',`${money(g.vlLiquido)} em ${fd(dt(g.dtCriacaoSiafi))}`)}}
+ if(novas||atu)toast(`Fundo Nacional de Saúde: ${novas?novas+' emenda(s) federal(is) cadastrada(s)':''}${novas&&atu?', ':''}${atu?atu+' atualizada(s)':''}.`,6000)}
